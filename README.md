@@ -1,5 +1,7 @@
 # google-flow-mcp-http
 
+[![ridloabelian/google-flow-mcp-http MCP server](https://glama.ai/mcp/servers/ridloabelian/google-flow-mcp-http/badges/score.svg)](https://glama.ai/mcp/servers/ridloabelian/google-flow-mcp-http)
+
 Plug-and-play, remote-ready **Model Context Protocol (MCP)** server for automating [Google Flow](https://flow.google.com/) (**Veo 3.1 Quality / Fast / Lite**, **Omni Flash**, **Nano Banana Pro / 2**, **Imagen 4**, and **ffmpeg** scene assembly) through a real Chrome session (**Chrome DevTools Protocol / CDP**) exposed over **MCP Streamable HTTP** (`POST`, `GET`, `DELETE /mcp`).
 
 Designed end-to-end so remote AI agents (Hermes Agent, Claude Code, Antigravity, Cursor, or multi-agent orchestrators on another VPS) can produce visual assets using your Google Flow subscription credits safely.
