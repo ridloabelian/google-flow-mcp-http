@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { isSafeMediaFilename } from "../utils/media-signer.js";
 
 export type JobKind = "image" | "video" | "scene_export";
 export type JobStatus = "queued" | "running" | "completed" | "failed" | "dry_run";
@@ -13,8 +14,11 @@ export interface FlowJobRecord {
   model: string;
   aspectRatio: string;
   projectUrl: string;
+  count?: number;
   quotedCredits: number | null;
+  creditsRecorded?: boolean;
   baselineTileCount: number;
+  baselineMediaUrls?: string[];
   outputs: Array<{
     filename: string;
     localPath: string;
@@ -50,6 +54,7 @@ export class FlowJobQueue {
     model: string;
     aspectRatio: string;
     projectUrl: string;
+    count?: number;
   }): FlowJobRecord {
     const now = new Date().toISOString();
     const record: FlowJobRecord = {
@@ -60,7 +65,9 @@ export class FlowJobQueue {
       model: params.model,
       aspectRatio: params.aspectRatio,
       projectUrl: params.projectUrl,
+      count: params.count ?? 1,
       quotedCredits: null,
+      creditsRecorded: false,
       baselineTileCount: 0,
       outputs: [],
       createdAt: now,
@@ -73,14 +80,19 @@ export class FlowJobQueue {
   public saveJob(record: FlowJobRecord): void {
     record.updatedAt = new Date().toISOString();
     const file = path.join(this.stateDirAbs, "jobs", `${record.jobId}.json`);
-    fs.writeFileSync(file, JSON.stringify(record, null, 2), "utf-8");
+    this.writeJsonAtomic(file, record);
   }
 
   public getJob(jobId: string): FlowJobRecord | null {
-    const safeId = path.basename(jobId);
-    const file = path.join(this.stateDirAbs, "jobs", `${safeId}.json`);
+    if (!isSafeMediaFilename(jobId)) return null;
+    const file = path.join(this.stateDirAbs, "jobs", `${jobId}.json`);
     if (!fs.existsSync(file)) return null;
-    return JSON.parse(fs.readFileSync(file, "utf-8")) as FlowJobRecord;
+    try {
+      return JSON.parse(fs.readFileSync(file, "utf-8")) as FlowJobRecord;
+    } catch (err) {
+      console.error(`[google-flow-mcp] Failed to parse job state ${file}:`, err);
+      return null;
+    }
   }
 
   public listRecentJobs(limit = 15): FlowJobRecord[] {
@@ -90,7 +102,16 @@ export class FlowJobQueue {
       .readdirSync(jobsDir)
       .filter((f) => f.endsWith(".json"))
       .map((f) => path.join(jobsDir, f));
-    const records = files.map((f) => JSON.parse(fs.readFileSync(f, "utf-8")) as FlowJobRecord);
+
+    const records: FlowJobRecord[] = [];
+    for (const file of files) {
+      try {
+        records.push(JSON.parse(fs.readFileSync(file, "utf-8")) as FlowJobRecord);
+      } catch (err) {
+        console.error(`[google-flow-mcp] Skipping corrupted job state file ${file}:`, err);
+      }
+    }
+
     return records
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, limit);
@@ -115,13 +136,13 @@ export class FlowJobQueue {
     const perCallLimit = maxCreditsOverride ?? this.defaultMaxCreditsPerCall;
     if (quotedCredits > perCallLimit) {
       throw new Error(
-        `CREDIT_CAP_EXCEEDED: Estimasi kredit Flow (${quotedCredits}) melebihi batas per panggilan (${perCallLimit}). Naikkan parameter maxCredits jika memang disengaja.`,
+        `CREDIT_CAP_EXCEEDED: Estimated Flow credits (${quotedCredits}) exceed the per-call limit (${perCallLimit}). Increase maxCredits explicitly if intended.`,
       );
     }
     const ledger = this.readDailyLedger();
     if (this.dailyCreditCap > 0 && ledger.spentCredits + quotedCredits > this.dailyCreditCap) {
       throw new Error(
-        `DAILY_CREDIT_CAP_EXCEEDED: Total kredit hari ini (${ledger.spentCredits} + ${quotedCredits}) melampaui batas harian (${this.dailyCreditCap}).`,
+        `DAILY_CREDIT_CAP_EXCEEDED: Daily total (${ledger.spentCredits} + ${quotedCredits}) would exceed the daily cap (${this.dailyCreditCap}).`,
       );
     }
   }
@@ -132,7 +153,17 @@ export class FlowJobQueue {
     ledger.spentCredits += credits;
     ledger.jobsCount += 1;
     const file = this.getDailyLedgerPath(ledger.date);
-    fs.writeFileSync(file, JSON.stringify(ledger, null, 2), "utf-8");
+    this.writeJsonAtomic(file, ledger);
+  }
+
+  public recordJobCreditSpendOnce(job: FlowJobRecord): boolean {
+    if (job.creditsRecorded || job.quotedCredits === null || job.quotedCredits <= 0) {
+      return false;
+    }
+    this.recordCreditSpend(job.quotedCredits);
+    job.creditsRecorded = true;
+    this.saveJob(job);
+    return true;
   }
 
   public async enqueueExclusive<T>(jobId: string, task: () => Promise<T>): Promise<T> {
@@ -155,6 +186,13 @@ export class FlowJobQueue {
     return next;
   }
 
+  private writeJsonAtomic(targetPath: string, data: unknown): void {
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    const tmpPath = `${targetPath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), "utf-8");
+    fs.renameSync(tmpPath, targetPath);
+  }
+
   private getDailyLedgerPath(dateStr: string): string {
     return path.join(this.stateDirAbs, `credits-${dateStr}.json`);
   }
@@ -165,6 +203,16 @@ export class FlowJobQueue {
     if (!fs.existsSync(file)) {
       return { date: today, spentCredits: 0, jobsCount: 0 };
     }
-    return JSON.parse(fs.readFileSync(file, "utf-8")) as DailyCreditState;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, "utf-8")) as Partial<DailyCreditState>;
+      return {
+        date: typeof parsed.date === "string" ? parsed.date : today,
+        spentCredits: typeof parsed.spentCredits === "number" ? parsed.spentCredits : 0,
+        jobsCount: typeof parsed.jobsCount === "number" ? parsed.jobsCount : 0,
+      };
+    } catch (err) {
+      console.error(`[google-flow-mcp] Failed to parse credit ledger ${file}:`, err);
+      return { date: today, spentCredits: 0, jobsCount: 0 };
+    }
   }
 }

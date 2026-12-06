@@ -18,7 +18,11 @@ function loadDotEnv() {
 }
 
 const fileEnv = loadDotEnv();
-const baseUrl = (process.env.SMOKE_BASE_URL || fileEnv.PUBLIC_BASE_URL || "http://127.0.0.1:3100").replace(/\/+$/, "");
+const baseUrl = (
+  process.env.SMOKE_BASE_URL ||
+  fileEnv.PUBLIC_BASE_URL ||
+  "http://127.0.0.1:3100"
+).replace(/\/+$/, "");
 const token = process.env.FLOW_MCP_AUTH_TOKEN || fileEnv.FLOW_MCP_AUTH_TOKEN || "";
 
 async function parseMcpResponse(res) {
@@ -36,10 +40,10 @@ async function parseMcpResponse(res) {
 }
 
 async function run() {
-  console.log(`[1/4] Memeriksa ${baseUrl}/healthz ...`);
+  console.log(`[1/4] Checking ${baseUrl}/healthz ...`);
   const healthRes = await fetch(`${baseUrl}/healthz`);
   if (!healthRes.ok) {
-    throw new Error(`Healthcheck gagal dengan HTTP ${healthRes.status}`);
+    throw new Error(`Healthcheck failed with HTTP ${healthRes.status}`);
   }
   const health = await healthRes.json();
   console.log("      Healthz OK:", JSON.stringify(health));
@@ -50,7 +54,7 @@ async function run() {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 
-  console.log(`[2/4] Handshake MCP initialize ke ${baseUrl}/mcp ...`);
+  console.log(`[2/4] Sending MCP initialize handshake to ${baseUrl}/mcp ...`);
   const initRes = await fetch(`${baseUrl}/mcp`, {
     method: "POST",
     headers: commonHeaders,
@@ -61,41 +65,52 @@ async function run() {
       params: {
         protocolVersion: "2025-03-26",
         capabilities: {},
-        clientInfo: { name: "flow-smoke-test", version: "1.0.0" },
+        clientInfo: { name: "flow-smoke-test", version: "1.1.0" },
       },
     }),
   });
 
   if (!initRes.ok) {
-    throw new Error(`Initialize gagal: HTTP ${initRes.status} ${await initRes.text()}`);
+    throw new Error(`Initialize failed: HTTP ${initRes.status} ${await initRes.text()}`);
   }
 
   const sessionId = initRes.headers.get("mcp-session-id");
   const initBody = await parseMcpResponse(initRes);
-  console.log(`      Server: ${initBody?.result?.serverInfo?.name} | Session ID: ${sessionId || "(stateless)"}`);
+  console.log(
+    `      Server: ${initBody?.result?.serverInfo?.name} (${initBody?.result?.serverInfo?.version}) | Session ID: ${sessionId || "(stateless)"}`,
+  );
 
   const sessionHeaders = {
     ...commonHeaders,
     ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}),
   };
 
-  await fetch(`${baseUrl}/mcp`, {
+  const notifRes = await fetch(`${baseUrl}/mcp`, {
     method: "POST",
     headers: sessionHeaders,
     body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
   });
+  if (!notifRes.ok) {
+    throw new Error(`notifications/initialized failed: HTTP ${notifRes.status}`);
+  }
 
-  console.log("[3/4] Memeriksa daftar tools (tools/list) ...");
+  console.log("[3/4] Listing registered MCP tools (tools/list) ...");
   const listRes = await fetch(`${baseUrl}/mcp`, {
     method: "POST",
     headers: sessionHeaders,
     body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
   });
+  if (!listRes.ok) {
+    throw new Error(`tools/list failed: HTTP ${listRes.status} ${await listRes.text()}`);
+  }
   const listBody = await parseMcpResponse(listRes);
   const toolNames = (listBody?.result?.tools || []).map((t) => t.name);
-  console.log(`      Terdeteksi ${toolNames.length} tools: ${toolNames.join(", ")}`);
+  console.log(`      Detected ${toolNames.length} tools: ${toolNames.join(", ")}`);
+  if (!toolNames.includes("flow_status") || !toolNames.includes("flow_upload_reference")) {
+    throw new Error(`Expected core tools missing in tools/list: ${toolNames.join(", ")}`);
+  }
 
-  console.log("[4/4] Memanggil tool flow_status ...");
+  console.log("[4/4] Calling tool flow_status ...");
   const statusRes = await fetch(`${baseUrl}/mcp`, {
     method: "POST",
     headers: sessionHeaders,
@@ -106,16 +121,22 @@ async function run() {
       params: { name: "flow_status", arguments: {} },
     }),
   });
+  if (!statusRes.ok) {
+    throw new Error(`tools/call flow_status failed: HTTP ${statusRes.status} ${await statusRes.text()}`);
+  }
   const statusBody = await parseMcpResponse(statusRes);
-  console.log("      Hasil flow_status:", statusBody?.result?.content?.[0]?.text || JSON.stringify(statusBody));
+  console.log(
+    "      flow_status result:",
+    statusBody?.result?.content?.[0]?.text || JSON.stringify(statusBody),
+  );
 
   if (sessionId) {
     await fetch(`${baseUrl}/mcp`, { method: "DELETE", headers: sessionHeaders }).catch(() => undefined);
   }
-  console.log("\n[SUKSES] Seluruh alur Streamable HTTP MCP berjalan normal.");
+  console.log("\n[OK] Streamable HTTP MCP smoke test completed successfully.");
 }
 
 run().catch((err) => {
-  console.error("\n[GAGAL] Smoke test error:", err.message);
+  console.error("\n[FAILED] Smoke test error:", err.message);
   process.exit(1);
 });

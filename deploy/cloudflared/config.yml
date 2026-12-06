@@ -1,11 +1,11 @@
-tunnel: <TUNNEL_UUID_KAMU>
-credentials-file: /etc/cloudflared/<TUNNEL_UUID_KAMU>.json
+tunnel: <YOUR_TUNNEL_UUID>
+credentials-file: /etc/cloudflared/<YOUR_TUNNEL_UUID>.json
 
 ingress:
-  - hostname: flow-mcp.domainkamu.id
+  - hostname: flow-mcp.yourdomain.com
     service: http://127.0.0.1:3100
     originRequest:
-      httpHostHeader: flow-mcp.domainkamu.id
+      httpHostHeader: flow-mcp.yourdomain.com
       disableChunkedEncoding: false
       connectTimeout: 30s
       tcpKeepAlive: 30s

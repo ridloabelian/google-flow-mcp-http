@@ -87,23 +87,27 @@ make install-skill
 | `make logs` | Tail live logs from `flow-mcp-server` |
 | `make doctor` | Probe CDP targets and automatically close crashed Chrome tabs (`Aw, Snap!`) |
 | `make test` | Run end-to-end JSON-RPC smoke tests (`initialize` -> `tools/list` -> `flow_status`) |
+| `make test-unit` | Run automated unit and Streamable HTTP integration tests (`npm test`) |
 | `make install-skill` | Copy `skills/google-flow-mcp/SKILL.md` into agent skill directories |
 | `make cf-provision` | Apply `response_body_buffering: "none"` on `/mcp*` via Cloudflare Zone API |
 
-## 10 Exposed MCP Tools
+## 11 Exposed MCP Tools
 
 | Tool | Description |
 | :--- | :--- |
 | `flow_status` | Check CDP reachability, Google login state, UI credit balance, and queue metrics |
 | `flow_doctor` | Inspect CDP targets and clean up hung/crashed tabs (`closeHungTabs: true`) |
 | `flow_list_models` | List Veo 3.1 / Omni Flash / Nano Banana models from in-tab tRPC & catalog |
-| `flow_list_history` | List recent server jobs with signed download URLs and active DOM media tiles |
+| `flow_list_history` | List recent server jobs with auto-refreshed signed download URLs and active DOM media tiles |
 | `flow_create_project` | Open and create a new project workspace in Google Flow |
-| `flow_generate_image` | Generate images (`Nano Banana 2`, `Nano Banana Pro`, `Imagen 4`) with `dryRun` support |
-| `flow_generate_video` | Generate videos (`Omni Flash`, `Veo 3.1 Lite/Fast/Quality`) + SSE progress + signed MP4 URL |
-| `flow_job_status` | Fetch job state from disk or recover timed-out connections via `resumeJobId` |
-| `flow_export_scene` | Concatenate multiple MP4 clips into a normalized 24 fps H.264/AAC MP4 via `ffmpeg` |
+| `flow_upload_reference` | Stage a remote reference image (HTTPS URL or base64) onto the server for `referenceImagePaths` |
+| `flow_generate_image` | Generate images (`Nano Banana 2`, `Nano Banana Pro`, `Imagen 4`) with `count`, `referenceImageUrls`, & `dryRun` |
+| `flow_generate_video` | Generate videos (`Omni Flash`, `Veo 3.1 Lite/Fast/Quality`) + SSE progress + `referenceImageUrls` + signed MP4 URL |
+| `flow_job_status` | Fetch job state from disk (auto-refreshing signed URLs) or recover timeouts via `resumeJobId` |
+| `flow_export_scene` | Normalize and concatenate mixed-resolution/audio MP4 clips via `ffmpeg` (`fps` & `resolution` options) |
 | `flow_discover_ui` | Inspect live interactive DOM elements if the Google Flow web UI changes |
+
+Also exposes `POST /uploads` (Bearer-protected) for remote agents uploading base64 or HTTPS reference images up to `FLOW_MAX_REFERENCE_BYTES`.
 
 ## Further Documentation
 

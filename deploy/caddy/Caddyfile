@@ -1,4 +1,4 @@
-flow-mcp.domainkamu.id {
+flow-mcp.yourdomain.com {
     encode zstd gzip
 
     @mcp_stream {

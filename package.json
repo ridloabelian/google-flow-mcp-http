@@ -1,6 +1,6 @@
 {
   "name": "google-flow-mcp-http",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Plug-and-play Remote MCP Server for Google Flow (flow.google.com) powered by Chrome CDP + Playwright and exposed via MCP Streamable HTTP",
   "type": "module",
   "main": "dist/index.js",
@@ -15,6 +15,7 @@
     "start:stdio": "node dist/index.js --stdio",
     "doctor": "node dist/index.js --doctor --close-hung",
     "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts",
     "test:smoke": "node scripts/smoke-test.mjs",
     "cf:provision": "node scripts/provision-cloudflare-rules.mjs"
   },
@@ -26,7 +27,7 @@
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "playwright-core": "^1.49.1",
-    "zod": "^3.24.1"
+    "zod": "^3.25.0"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",

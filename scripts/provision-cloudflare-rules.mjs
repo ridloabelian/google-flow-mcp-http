@@ -5,7 +5,7 @@ const publicUrl = process.env.PUBLIC_BASE_URL;
 
 if (!apiToken || !zoneId || !publicUrl) {
   console.error(
-    "Usage: CF_API_TOKEN=... CF_ZONE_ID=... PUBLIC_BASE_URL=https://flow-mcp.domain.id node scripts/provision-cloudflare-rules.mjs",
+    "Usage: CF_API_TOKEN=... CF_ZONE_ID=... PUBLIC_BASE_URL=https://flow-mcp.yourdomain.com node scripts/provision-cloudflare-rules.mjs",
   );
   process.exit(1);
 }
@@ -49,11 +49,11 @@ async function main() {
 
   const out = await putRes.json();
   if (!putRes.ok || !out.success) {
-    console.error("[ERROR] Gagal menerapkan Configuration Rule Cloudflare:", JSON.stringify(out, null, 2));
+    console.error("[ERROR] Failed to apply Cloudflare Configuration Rule:", JSON.stringify(out, null, 2));
     process.exit(1);
   }
 
-  console.log(`[OK] Configuration Rule response_body_buffering=none aktif untuk https://${hostname}/mcp*`);
+  console.log(`[OK] Configuration Rule response_body_buffering=none enabled for https://${hostname}/mcp*`);
 }
 
 main().catch((err) => {

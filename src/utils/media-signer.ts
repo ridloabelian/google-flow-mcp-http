@@ -1,4 +1,12 @@
 import crypto from "node:crypto";
+import path from "node:path";
+
+export function isSafeMediaFilename(filename: string): boolean {
+  if (typeof filename !== "string" || filename.length === 0) return false;
+  if (filename === "." || filename === "..") return false;
+  if (filename.includes("/") || filename.includes("\\") || filename.includes("\0")) return false;
+  return path.basename(filename) === filename;
+}
 
 export class MediaUrlSigner {
   constructor(
@@ -8,6 +16,9 @@ export class MediaUrlSigner {
   ) {}
 
   public signFilename(filename: string): { url: string; expiresAt: string } {
+    if (!isSafeMediaFilename(filename)) {
+      throw new Error(`INVALID_MEDIA_FILENAME: Unsafe media filename "${filename}".`);
+    }
     const exp = Math.floor(Date.now() / 1000) + this.ttlSeconds;
     const sig = this.computeHmac(filename, exp);
     const encoded = encodeURIComponent(filename);
@@ -18,14 +29,18 @@ export class MediaUrlSigner {
   }
 
   public verify(filename: string, expRaw: string | undefined, sigRaw: string | undefined): boolean {
+    if (!isSafeMediaFilename(filename)) return false;
     if (!expRaw || !sigRaw) return false;
+    if (!/^\d+$/.test(expRaw) || !/^[0-9a-f]{64}$/i.test(sigRaw)) return false;
+
     const exp = Number.parseInt(expRaw, 10);
-    if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
+    if (!Number.isSafeInteger(exp) || exp < Math.floor(Date.now() / 1000)) {
       return false;
     }
+
     const expected = this.computeHmac(filename, exp);
     const a = Buffer.from(expected, "hex");
-    const b = Buffer.from(sigRaw, "hex");
+    const b = Buffer.from(sigRaw.toLowerCase(), "hex");
     if (a.length !== b.length || a.length === 0) return false;
     return crypto.timingSafeEqual(a, b);
   }

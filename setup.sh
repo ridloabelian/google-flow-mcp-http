@@ -85,6 +85,7 @@ PORT=3100
 PUBLIC_BASE_URL=${PUBLIC_BASE_URL}
 
 FLOW_MCP_AUTH_TOKEN=${AUTH_TOKEN}
+FLOW_ALLOW_INSECURE_NO_AUTH=false
 FLOW_MEDIA_SIGNING_SECRET=${SIGN_SECRET}
 FLOW_MEDIA_URL_TTL_SECONDS=3600
 
@@ -105,6 +106,9 @@ FLOW_ACTION_DELAY_MS=750
 FLOW_OUTPUT_DIR=./exports
 FLOW_STATE_DIR=./state
 FLOW_SELECTORS_PATH=./config/selectors.map.json
+
+FLOW_MAX_REFERENCE_BYTES=15728640
+FLOW_ALLOW_PRIVATE_REFERENCE_URLS=false
 
 CLOUDFLARE_TUNNEL_TOKEN=${TUNNEL_TOKEN}
 EOF
@@ -130,10 +134,10 @@ EOF
 chmod 600 generated-configs/mcp-client.json
 
 if [[ "$PUBLIC_BASE_URL" == https://* ]]; then
-  sed "s/flow-mcp.domainkamu.id/${CLEAN_DOMAIN}/g" deploy/caddy/Caddyfile > generated-configs/Caddyfile
-  sed "s/flow-mcp.domainkamu.id/${CLEAN_DOMAIN}/g" deploy/nginx/flow-mcp.conf > generated-configs/nginx-flow-mcp.conf
-  sed "s/flow-mcp.domainkamu.id/${CLEAN_DOMAIN}/g" deploy/cloudflared/config.yml > generated-configs/cloudflared-config.yml
-  sed "s/flow-mcp.domainkamu.id/${CLEAN_DOMAIN}/g" deploy/cloudflare-edge-rules.json > generated-configs/cloudflare-edge-rules.json
+  sed "s/flow-mcp\.yourdomain\.com/${CLEAN_DOMAIN}/g" deploy/caddy/Caddyfile > generated-configs/Caddyfile
+  sed "s/flow-mcp\.yourdomain\.com/${CLEAN_DOMAIN}/g" deploy/nginx/flow-mcp.conf > generated-configs/nginx-flow-mcp.conf
+  sed "s/flow-mcp\.yourdomain\.com/${CLEAN_DOMAIN}/g" deploy/cloudflared/config.yml > generated-configs/cloudflared-config.yml
+  sed "s/flow-mcp\.yourdomain\.com/${CLEAN_DOMAIN}/g" deploy/cloudflare-edge-rules.json > generated-configs/cloudflare-edge-rules.json
 fi
 
 echo ""

@@ -1,4 +1,4 @@
-.PHONY: help setup install build dev start doctor up up-tunnel down logs test install-skill cf-provision chrome
+.PHONY: help setup install build dev start doctor up up-tunnel down logs test test-unit install-skill cf-provision chrome
 
 help:
 	@echo "Plug-and-Play commands for google-flow-mcp-http:"
@@ -12,6 +12,7 @@ help:
 	@echo "  make start          - Start local Streamable HTTP server (bare-metal)"
 	@echo "  make doctor         - Check CDP health & close hung/crashed Chrome tabs"
 	@echo "  make test           - Run end-to-end JSON-RPC smoke test against /mcp"
+	@echo "  make test-unit      - Run unit and HTTP integration tests (npm test)"
 	@echo "  make install-skill  - Install SKILL.md to Hermes Agent, Claude Code, and Antigravity"
 	@echo "  make cf-provision   - Provision unbuffered SSE Configuration Rule via Cloudflare API"
 
@@ -51,6 +52,9 @@ logs:
 
 test:
 	node scripts/smoke-test.mjs
+
+test-unit:
+	npm test
 
 install-skill:
 	@mkdir -p "$$HOME/.hermes/skills/google-flow-mcp" "$$HOME/.claude/skills/google-flow-mcp" ".agent/skills/google-flow-mcp"

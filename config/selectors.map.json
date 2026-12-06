@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-18",
+  "version": "2026-12-06",
   "urls": {
     "flowHome": "https://flow.google.com",
     "trpcVideoModels": "/fx/api/trpc/videoFx.getVideoModelConfig",
@@ -12,6 +12,9 @@
     "settingsButtonIconPattern": "tune|settings",
     "newProjectButtonPattern": "add_2|add|New project|Proyek baru",
     "attachButtonIconPattern": "add_2|add_photo_alternate|attach_file",
+    "imageModePattern": "Image|Create image|Nano Banana|Imagen",
+    "videoModePattern": "Video|Text to Video|Frames to Video|Veo|Omni",
+    "outputCountPattern": "Outputs per prompt|Results|Count",
     "videoTile": "flow-video-tile, [data-tile-type='video'], video[src*='/asb/']",
     "imageTile": "flow-image-tile, [data-tile-type='image'], img[src*='/asb/']",
     "creditQuotePattern": "(\\d+)\\s*credits?",

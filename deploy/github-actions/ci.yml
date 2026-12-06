@@ -1,4 +1,4 @@
-# Salin ke .github/workflows/ci.yml secara lokal bila ingin mengaktifkan GitHub Actions CI
+# Copy to .github/workflows/ci.yml locally (requires a GitHub token with 'workflow' scope or SSH push) to enable GitHub Actions CI
 name: CI
 
 on:
@@ -21,12 +21,13 @@ jobs:
           cache: "npm"
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Typecheck & Build TypeScript
+      - name: Typecheck, Build, & Run Tests
         run: |
           npm run typecheck
           npm run build
+          npm test
 
       - name: Validate Shell Scripts & JSON Configs
         run: |
@@ -34,3 +35,4 @@ jobs:
           bash -n scripts/start-chrome-cdp.sh
           node --check scripts/smoke-test.mjs
           node --check scripts/provision-cloudflare-rules.mjs
+          node -e 'JSON.parse(require("fs").readFileSync("config/selectors.map.json","utf8")); JSON.parse(require("fs").readFileSync("deploy/cloudflare-edge-rules.json","utf8"));'
