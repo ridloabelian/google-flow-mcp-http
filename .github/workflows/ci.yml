@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck, Build, & Run Tests
+        run: |
+          npm run typecheck
+          npm run build
+          npm test
+
+      - name: Validate Shell Scripts & JSON Configs
+        run: |
+          bash -n setup.sh
+          bash -n scripts/start-chrome-cdp.sh
+          node --check scripts/smoke-test.mjs
+          node --check scripts/provision-cloudflare-rules.mjs
+          node -e 'JSON.parse(require("fs").readFileSync("config/selectors.map.json","utf8")); JSON.parse(require("fs").readFileSync("deploy/cloudflare-edge-rules.json","utf8"));'
